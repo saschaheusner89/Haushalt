@@ -14,6 +14,7 @@
     var _ao = localStorage.getItem('hh_anim_off');
     if (_ao === null) _ao = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? '1' : '0';
     if (_ao === '1') document.documentElement.classList.add('no-anim');
+    if (localStorage.getItem('hh_theme') === '"pastel"') document.documentElement.classList.add('pastel');
   } catch (e) {}
 </script>
 <style>
@@ -99,13 +100,14 @@
   #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; }
 
   .top {
-    display: flex; align-items: center; gap: .6rem;
+    display: flex; align-items: center; gap: .5rem;
     padding: 1.1rem 1.1rem .4rem;
   }
   .brand { flex: 1; min-width: 0; }
+  .brand { overflow: hidden; }
   .logo {
-    display: flex; align-items: center; gap: .55rem;
-    font-size: 1.75rem; font-weight: 800; letter-spacing: -1.2px; line-height: 1; white-space: nowrap;
+    display: flex; align-items: center; gap: .5rem;
+    font-size: clamp(1rem, calc((100vw - 195px) / 8), 1.6rem); font-weight: 800; letter-spacing: -1.2px; line-height: 1; white-space: nowrap;
   }
   .logo .lt { display: inline-block; }
   .logo.enter .lt { animation: letterDrop .7s var(--spring) both; animation-delay: calc(var(--i) * 45ms); }
@@ -124,7 +126,7 @@
     100% { transform: rotate(0) scale(1); }
   }
   .today {
-    margin-top: .45rem; color: var(--muted); font-family: 'DM Mono', monospace;
+    margin-top: .45rem; color: var(--muted); font-family: 'DM Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-size: .7rem; letter-spacing: 2.5px; text-transform: uppercase;
   }
   .today.enter { animation: tagIn 1s var(--ease-out) .3s both; }
@@ -138,10 +140,14 @@
   }
   .icon-btn:active { transform: scale(.88); border-color: var(--border-hi); }
   .icon-btn svg { width: 21px; height: 21px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn.pill { width: auto; padding: 0 .8rem 0 .7rem; gap: .45rem; }
+  .sync-t { font-family: 'DM Mono', monospace; font-size: .74rem; font-weight: 500; white-space: nowrap; color: var(--text); }
+  .sync-t.err { color: var(--bad); }
+  .sync-t.dim { color: var(--muted); }
   #syncBtn.busy svg { animation: spin .9s linear infinite; }
   #syncBtn.ok-flash { border-color: var(--good); box-shadow: 0 0 0 3px rgba(78,205,196,.2); }
   .sdot {
-    position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%;
+    position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
     background: var(--muted); box-shadow: 0 0 0 2px var(--surface);
     transition: background .3s;
   }
@@ -165,21 +171,21 @@
   .chip.over  { color: var(--bad); border-color: rgba(255,107,107,.35); }
   .chip.heute { color: var(--accent-2); border-color: rgba(255,154,77,.35); }
   .chip.ok    { color: var(--good); }
-  .stats .synced { margin-left: auto; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-  .stats .synced.err { color: var(--bad); }
+  .stats .serr { margin-left: auto; color: var(--bad); overflow: hidden; text-overflow: ellipsis; }
 
   /* ===== KACHELN ===== */
-  #list {
-    flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
-    padding: .2rem 1.1rem 7.5rem;
-  }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  /* Alle Kacheln passen auf einen Bildschirm: Spalten/Zeilen und Größe rechnet layoutTiles() aus */
+  #list { flex: 1; min-height: 0; position: relative; }
+  #grid { position: absolute; top: .15rem; left: 1.1rem; right: 1.1rem; bottom: .55rem; }
+  #grid.instant .tile { transition: none !important; }
+  #extra { position: absolute; inset: 0; overflow-y: auto; padding: 0 1.1rem 1rem; }
+  #extra:empty { display: none; }
 
   .tile {
-    --c: #ff6b35; --ca: rgba(255,107,53,.4); --cb: rgba(255,107,53,.12); --cg: rgba(255,107,53,.5);
+    --c: #ff6b35; --ca: rgba(255,107,53,.68); --cb: rgba(255,107,53,.36); --ci: rgba(255,107,53,.18); --cg: rgba(255,107,53,.5);
     --p: 0;
-    position: relative; isolation: isolate; overflow: hidden;
-    aspect-ratio: 1 / 1.1; border-radius: 24px; padding: 13px 13px 12px;
+    position: relative; isolation: isolate; overflow: hidden; font-size: 16px;
+    border-radius: 1.45em; padding: .8em .8em .75em;
     display: flex; flex-direction: column; text-align: left; cursor: pointer;
     background: linear-gradient(180deg, #221f37, #19182a);
     border: 1px solid var(--border);
@@ -187,9 +193,14 @@
     transition: transform .35s var(--spring), border-color .3s, box-shadow .3s;
     touch-action: manipulation;
   }
+  #grid .tile {
+    position: absolute; left: 0; top: 0;
+    transition: left .6s var(--spring), top .6s var(--spring), width .45s var(--ease-out), height .45s var(--ease-out),
+                transform .35s var(--spring), border-color .3s, box-shadow .3s;
+  }
   .tile.enter { animation: cardPop .55s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
   .tile.press { transform: scale(.955); }
-  .tile.holding { transform: scale(.93); transition: transform .45s ease-out; }
+  .tile.holding { transform: scale(.93); }
   /* Glanz oben */
   .tile::after {
     content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
@@ -203,43 +214,48 @@
     background: linear-gradient(to top, var(--ca), var(--cb));
     transition: height 1.1s var(--ease-out);
   }
-  .wave { position: absolute; left: 0; bottom: calc(100% - 1px); width: 200%; height: 11px; animation: waveX 5.5s linear infinite; }
-  .wave.w2 { height: 14px; opacity: .45; animation-duration: 8.5s; animation-direction: reverse; }
-  .wave svg { display: block; width: 100%; height: 100%; fill: var(--cb); }
+  .wave { position: absolute; left: 0; bottom: calc(100% - 1px); width: 200%; height: .75em; animation: waveX 5.5s linear infinite; }
+  .wave.w2 { height: .95em; opacity: .5; animation-duration: 8.5s; animation-direction: reverse; }
+  .wave svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--cb); }
+  .wave .ln { fill: none; stroke: var(--c); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+  .wave:not(.w2) svg { filter: drop-shadow(0 0 4px var(--c)); }
+  .wave.w2 .ln { display: none; }
   @keyframes waveX { to { transform: translateX(-50%); } }
-  /* Leer: nur eine dünne Welle am Boden */
-  .tile[data-empty] .wave { opacity: .5; }
 
-  .t-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .t-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .4em; }
   .t-ico {
-    width: 46px; height: 46px; border-radius: 15px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1;
-    background: var(--cb); border: 1px solid var(--cb);
+    font-size: 1.6em; width: 1.8em; height: 1.8em; border-radius: .58em; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+    background: var(--ci); border: 1px solid var(--ci);
     box-shadow: 0 0 24px -8px var(--cg), inset 0 1px 0 rgba(255,255,255,.12);
   }
   .t-ivl {
-    font-family: 'DM Mono', monospace; font-size: .6rem; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--muted); padding: .22rem .45rem; border-radius: 99px; border: 1px solid var(--border);
+    font-family: 'DM Mono', monospace; font-size: .6em; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); padding: .37em .75em; border-radius: 99px; border: 1px solid var(--border);
     background: rgba(15,14,23,.45); white-space: nowrap;
   }
   .t-name {
-    margin-top: .55rem; font-weight: 700; font-size: 1rem; line-height: 1.15;
+    margin-top: .55em; font-weight: 700; font-size: 1em; line-height: 1.15;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     text-shadow: 0 1px 8px rgba(0,0,0,.5);
   }
   .t-due { margin-top: auto; text-shadow: 0 1px 10px rgba(0,0,0,.55); }
-  .t-lbl { font-family: 'DM Mono', monospace; font-size: .58rem; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,254,.62); }
-  .t-big { display: flex; align-items: baseline; gap: .3rem; line-height: 1; margin-top: .15rem; }
-  .t-n { font-size: 2.25rem; font-weight: 800; letter-spacing: -1px; }
-  .t-n.word { font-size: 1.5rem; letter-spacing: -.5px; }
-  .t-pre { font-size: .95rem; font-weight: 700; color: rgba(255,255,254,.8); }
+  .t-lbl { font-family: 'DM Mono', monospace; font-size: .58em; letter-spacing: .15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; color: rgba(255,255,254,.62); }
+  .t-big { display: flex; align-items: baseline; gap: .3em; line-height: 1; margin-top: .15em; white-space: nowrap; }
+  .t-n { font-size: 2.25em; font-weight: 800; letter-spacing: -.04em; }
+  .t-n.word { font-size: 1.5em; letter-spacing: -.02em; }
+  .t-pre { font-size: .95em; font-weight: 700; color: rgba(255,255,254,.85); }
   .t-pre:empty { display: none; }
-  .t-u { font-size: .85rem; font-weight: 700; color: rgba(255,255,254,.8); }
+  .t-u { font-size: .85em; font-weight: 700; color: rgba(255,255,254,.85); }
   .t-last {
-    margin-top: .4rem; font-family: 'DM Mono', monospace; font-size: .6rem; color: rgba(255,255,254,.55);
+    margin-top: .4em; font-family: 'DM Mono', monospace; font-size: .6em; color: rgba(255,255,254,.55);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
+  /* Kleine Kacheln (viele Aufgaben): Nebensachen ausblenden */
+  .tile.sm .t-ivl, .tile.sm .t-last { display: none; }
+  .tile.xs .t-lbl { display: none; }
+  .tile.xs .t-name { -webkit-line-clamp: 1; }
   .tile.soon .t-n { color: #ffd23f; }
   .tile.heute { border-color: rgba(255,154,77,.55); }
   .tile.heute .t-n { color: var(--accent-2); }
@@ -253,7 +269,7 @@
 
   /* Erledigt-Effekt: Haken + Ring + Funken */
   .t-check {
-    position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; z-index: 3;
+    position: absolute; left: 50%; top: 50%; width: 5.2em; height: 5.2em; margin: -2.6em 0 0 -2.6em; z-index: 3;
     pointer-events: none; opacity: 0;
   }
   .t-check circle { fill: var(--c); opacity: .95; }
@@ -285,7 +301,7 @@
 
   /* Leerer Zustand */
   .empty {
-    margin: 2.2rem auto 0; max-width: 340px; text-align: center;
+    margin: 1.6rem auto 0; max-width: 340px; text-align: center;
     background: linear-gradient(180deg, #211f35, #1a1928); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 1.6rem 1.3rem; box-shadow: 0 24px 60px -24px rgba(0,0,0,.8);
     animation: cardPop .6s var(--ease-out) .15s both;
@@ -305,17 +321,12 @@
   .sugg button.used { opacity: .3; pointer-events: none; }
 
   /* ===== GROSSER KNOPF UNTEN ===== */
-  .fab-wrap {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none;
-    padding: 2.2rem 1.1rem 1.1rem;
-    background: linear-gradient(to top, var(--bg) 35%, rgba(15,14,23,0));
-    display: flex; justify-content: center;
-  }
+  .fab-wrap { flex-shrink: 0; padding: .35rem 1.1rem 1rem; display: flex; justify-content: center; }
   .start-btn {
     pointer-events: auto; position: relative; overflow: hidden;
     background: linear-gradient(135deg, #ff8a4d, var(--accent) 60%, #f2551f);
     color: #fff; border: none; border-radius: 16px; font-family: 'Syne', sans-serif;
-    font-size: 1.05rem; font-weight: 800; padding: 1rem 1.6rem; cursor: pointer; letter-spacing: .5px;
+    font-size: 1.05rem; font-weight: 800; padding: 1rem 1.6rem; cursor: pointer; letter-spacing: .5px; white-space: nowrap;
     box-shadow: 0 12px 30px -10px rgba(255,107,53,.85);
     display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
     transition: transform .25s var(--spring), opacity .12s;
@@ -392,7 +403,7 @@
   .grab { width: 42px; height: 5px; border-radius: 99px; background: var(--border-hi); margin: 0 auto .1rem; flex-shrink: 0; }
   .sheet h3 { font-size: 1.25rem; font-weight: 800; }
   .sec { display: flex; flex-direction: column; gap: .55rem; }
-  .sec > label, .sec-h {
+  .sec > label:not(.mode-row), .sec-h {
     font-size: .7rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
   }
   .field {
@@ -410,13 +421,7 @@
 
   /* Vorschau-Kachel im Dialog */
   .preview-row { display: flex; gap: .9rem; align-items: center; }
-  .preview-row .tile { width: 118px; flex-shrink: 0; aspect-ratio: 1 / 1.1; padding: 10px; border-radius: 20px; cursor: default; }
-  .preview-row .tile .t-ico { width: 38px; height: 38px; font-size: 21px; border-radius: 12px; }
-  .preview-row .tile .t-name { font-size: .82rem; margin-top: .4rem; }
-  .preview-row .tile .t-n { font-size: 1.5rem; }
-  .preview-row .tile .t-n.word { font-size: 1.05rem; }
-  .preview-row .tile .t-pre { font-size: .7rem; }
-  .preview-row .tile .t-u { font-size: .7rem; }
+  .preview-row .tile { width: 118px; height: 130px; flex-shrink: 0; font-size: 10.5px; cursor: default; }
   .preview-row .tile .t-last, .preview-row .tile .t-ivl { display: none; }
   .preview-row .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
 
@@ -502,6 +507,139 @@
   .switch:checked::after { transform: translateX(18px); }
   .ver { text-align: center; color: var(--muted); font-family: 'DM Mono', monospace; font-size: .65rem; opacity: .7; }
 
+  /* ===== MORGEN-ERINNERUNG ===== */
+  .sec-h .bell { display: inline-block; margin-right: .35rem; transform-origin: 50% 10%; }
+  #setSheet.open .sec-h .bell { animation: bellRing 1.6s ease-in-out .5s 2; }
+  @keyframes bellRing {
+    0%, 60%, 100% { transform: rotate(0); }
+    10% { transform: rotate(18deg); } 20% { transform: rotate(-16deg); } 30% { transform: rotate(12deg); }
+    40% { transform: rotate(-8deg); } 50% { transform: rotate(4deg); }
+  }
+  .rem-row { display: flex; align-items: center; gap: .6rem; }
+  .rem-row .lab { font-family: 'DM Mono', monospace; font-size: .8rem; color: var(--muted); }
+  .rem-row .field { flex: 1; font-family: 'Syne', sans-serif; font-size: 1.25rem; font-weight: 800; text-align: center; padding: .5rem; color-scheme: dark; }
+  .rem-row .ghost-btn { flex-shrink: 0; padding: .75rem 1rem; }
+  .rem-off .rem-row, .rem-off .notif { opacity: .4; pointer-events: none; filter: saturate(.3); }
+  .rem-row, .notif { transition: opacity .3s, filter .3s; }
+  /* Vorschau der Benachrichtigung (wie sie morgens aussieht) */
+  .notif {
+    position: relative; border-radius: 22px; padding: .85rem .95rem .9rem;
+    background: rgba(255,255,255,.06); border: 1px solid var(--border);
+    box-shadow: 0 14px 34px -18px rgba(0,0,0,.9); overflow: hidden;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .notif::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.08) 50%, transparent 70%);
+    transform: translateX(-100%); animation: notifShine 4.5s ease-in-out 1s infinite;
+  }
+  @keyframes notifShine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  .n-head { display: flex; align-items: center; gap: .45rem; font-family: 'DM Mono', monospace; font-size: .66rem; color: var(--muted); }
+  .n-app {
+    width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, #ff8a4d, var(--accent) 55%, #e5501c);
+  }
+  .n-app svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .n-head b { color: var(--text); font-weight: 500; }
+  .n-title { margin-top: .5rem; font-weight: 800; font-size: .95rem; }
+  .n-lines { margin-top: .3rem; display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; }
+  .n-lines div { display: flex; gap: .45rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .n-lines .w { color: var(--muted); font-family: 'DM Mono', monospace; font-size: .7rem; margin-left: auto; padding-left: .5rem; }
+  .n-lines .w.over { color: var(--bad); }
+  .n-lines div { animation: fadeUp .4s var(--ease-out) both; animation-delay: calc(var(--i) * 60ms + .2s); }
+
+  /* Farbmodus-Wahl */
+  .theme-pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .theme-opt {
+    position: relative; overflow: hidden; border-radius: 16px; cursor: pointer; padding: .8rem .8rem .75rem; text-align: left;
+    border: 2px solid var(--border); transition: transform .3s var(--spring), border-color .25s, box-shadow .25s;
+    display: flex; flex-direction: column; gap: .55rem;
+  }
+  .theme-opt:active { transform: scale(.95); }
+  .theme-opt.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,53,.22); }
+  .theme-opt .dots { display: flex; gap: 5px; }
+  .theme-opt .dots i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+  .theme-opt strong { font-size: .92rem; font-weight: 800; }
+  .theme-opt span { font-family: 'DM Mono', monospace; font-size: .65rem; opacity: .7; }
+  .theme-opt.neon { background: linear-gradient(160deg, #241f3c, #0f0e17); color: #fffffe; }
+  .theme-opt.neon .dots i { box-shadow: 0 0 10px var(--d); background: var(--d); }
+  .theme-opt.pastel-o { background: linear-gradient(160deg, #fff6ef, #efe6fb); color: #3d3551; }
+  .theme-opt.pastel-o .dots i { background: var(--d); box-shadow: inset 0 -2px 0 rgba(0,0,0,.06); }
+  .theme-opt.on::after {
+    content: '✓'; position: absolute; top: .55rem; right: .6rem; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: .7rem; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; animation: popIn .35s var(--spring);
+  }
+  /* Weicher Übergang beim Umschalten */
+  html.theming, html.theming body, html.theming .tile, html.theming .icon-btn, html.theming .chip, html.theming .sheet,
+  html.theming .field, html.theming .start-btn, html.theming .blob, html.theming .t-ico, html.theming .liq {
+    transition: background .6s ease, background-color .6s ease, color .6s ease, border-color .6s ease, box-shadow .6s ease !important;
+  }
+
+  /* =====================================================================
+     PASTELLMODUS – genauso verspielt, nur hell und weich
+     ===================================================================== */
+  html.pastel {
+    --bg: #f7f1f8; --bg-2: #f1e9f5; --surface: #ffffff; --surface-2: #f4edf8;
+    --border: #e9def0; --border-hi: #d7c8e2;
+    --accent: #ff9478; --accent-2: #f5896a;
+    --text: #3d3551; --muted: #9b90ad; --good: #4fb3a6; --bad: #e86a86;
+  }
+  html.pastel .blob.b1 { opacity: .55; background: radial-gradient(circle, #ffc9b5 0%, transparent 62%); }
+  html.pastel .blob.b2 { opacity: .55; background: radial-gradient(circle, #d6c8ff 0%, transparent 62%); }
+  html.pastel .blob.b3 { opacity: .5;  background: radial-gradient(circle, #b8f0e2 0%, transparent 62%); }
+  html.pastel .mark { background: linear-gradient(145deg, #ffbfa3, #ff9a85 55%, #f88aa6); box-shadow: 0 8px 20px -6px rgba(248,138,150,.6), inset 0 1px 0 rgba(255,255,255,.6); }
+  html.pastel .icon-btn { background: linear-gradient(180deg, #ffffff, #fbf6fd); box-shadow: 0 10px 22px -14px rgba(110,80,140,.45); }
+  html.pastel .icon-btn svg { stroke: var(--text); }
+  html.pastel .sdot { box-shadow: 0 0 0 2px #fff; }
+  html.pastel .chip { background: rgba(255,255,255,.75); }
+  html.pastel .tile {
+    background: linear-gradient(180deg, #ffffff, #fbf7fd);
+    box-shadow: 0 16px 34px -20px rgba(110,80,140,.5), inset 0 1px 0 #fff;
+    color: var(--text);
+  }
+  html.pastel .tile::after { background: linear-gradient(165deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,0) 38%); }
+  html.pastel .t-name, html.pastel .t-due { text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+  html.pastel .t-lbl, html.pastel .t-last { color: rgba(61,53,81,.6); }
+  html.pastel .t-pre, html.pastel .t-u { color: rgba(61,53,81,.78); }
+  html.pastel .t-ivl { background: rgba(255,255,255,.7); color: #8a7f9c; }
+  html.pastel .t-ico { box-shadow: 0 6px 16px -8px var(--cg), inset 0 1px 0 rgba(255,255,255,.8); }
+  html.pastel .wave:not(.w2) svg { filter: drop-shadow(0 0 3px var(--cl)); }
+  html.pastel .wave .ln { stroke: var(--cl); }
+  html.pastel .t-check circle { fill: var(--cl); }
+  html.pastel .tile.soon .t-n { color: #d39a12; }
+  html.pastel .tile.heute { border-color: rgba(245,137,106,.6); }
+  html.pastel .tile.heute .t-n { color: #ef7a58; }
+  html.pastel .tile.over { border-color: rgba(232,106,134,.55); }
+  html.pastel .tile.over .t-n { color: #e2577a; }
+  html.pastel .tile.over { animation-name: overPulseP; }
+  html.pastel .tile.over.enter { animation-name: cardPop, overPulseP; }
+  @keyframes overPulseP {
+    0%, 100% { box-shadow: 0 16px 34px -20px rgba(110,80,140,.5), 0 0 0 0 rgba(232,106,134,0); }
+    50%      { box-shadow: 0 16px 34px -20px rgba(110,80,140,.5), 0 0 20px -2px rgba(232,106,134,.5); }
+  }
+  html.pastel .start-btn {
+    background: linear-gradient(135deg, #ffb194, #ff9479 50%, #f68aa8);
+    box-shadow: 0 12px 28px -12px rgba(246,138,168,.9); text-shadow: 0 1px 2px rgba(180,80,90,.25);
+  }
+  html.pastel .btn-sec { background: #fff; }
+  html.pastel #overlay { background: rgba(90,70,120,.22); }
+  html.pastel .sheet { background: linear-gradient(180deg, #ffffff, #fbf7fd 40%); box-shadow: 0 -20px 50px -20px rgba(110,80,140,.45); }
+  html.pastel .field, html.pastel .num, html.pastel .emo, html.pastel .pre, html.pastel .count-btn,
+  html.pastel .mode-row, html.pastel .sugg button { background: #f8f3fa; }
+  html.pastel .rem-row .field, html.pastel input[type="date"].field { color-scheme: light; }
+  html.pastel .count-btn:active { color: #fff; }
+  html.pastel .pre.on { color: var(--text); }
+  html.pastel .switch::after { box-shadow: 0 2px 6px rgba(90,70,120,.3); }
+  html.pastel #toast { background: rgba(255,255,255,.96); box-shadow: 0 18px 40px -14px rgba(110,80,140,.5); }
+  html.pastel .empty, html.pastel .setup-card { background: linear-gradient(180deg, #ffffff, #fbf7fd); box-shadow: 0 24px 50px -26px rgba(110,80,140,.5); }
+  html.pastel .notif { background: rgba(255,255,255,.8); box-shadow: 0 14px 30px -18px rgba(110,80,140,.5); }
+  html.pastel .n-app { background: linear-gradient(145deg, #ffbfa3, #ff9a85 55%, #f88aa6); }
+  html.pastel .ripple-dot { background: rgba(255,255,255,.8); }
+  html.pastel .ghost-btn.danger.armed { color: #fff; }
+  html.pastel .sw { border-color: rgba(61,53,81,.08); }
+  html.pastel .sw.on { border-color: var(--text); }
+
   /* ===== ERSTER START ===== */
   #setup {
     position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column;
@@ -535,8 +673,9 @@
       <div class="logo" id="logo"></div>
       <div class="today" id="todayLbl"></div>
     </div>
-    <button class="icon-btn rip" id="syncBtn" aria-label="Synchronisieren">
+    <button class="icon-btn pill rip" id="syncBtn" aria-label="Synchronisieren">
       <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></svg>
+      <span class="sync-t" id="syncT">–</span>
       <span class="sdot" id="sdot"></span>
     </button>
     <button class="icon-btn rip" id="setBtn" aria-label="Einstellungen">
@@ -580,6 +719,7 @@
   <div class="sheet">
     <div class="grab"></div>
     <h3 id="tsTitle">Neue Aufgabe</h3>
+    <div class="sec" id="tsSuggSec"><div class="sec-h">Vorschläge</div><div class="presets" id="tsSugg"></div></div>
     <div class="preview-row">
       <div class="tile" id="tsPreview"></div>
       <div class="side">
@@ -634,6 +774,33 @@
         Ihr könnt beide denselben Token benutzen.</div>
       <div class="hint" id="stStatus"></div>
     </div>
+    <div class="sec">
+      <div class="sec-h">Farbmodus</div>
+      <div class="theme-pick">
+        <button class="theme-opt neon" data-theme="neon">
+          <div class="dots"><i style="--d:#ff6b35"></i><i style="--d:#4ecdc4"></i><i style="--d:#6c4dff"></i><i style="--d:#ff4d8d"></i></div>
+          <strong>Neon</strong><span>dunkel &amp; leuchtend</span>
+        </button>
+        <button class="theme-opt pastel-o" data-theme="pastel">
+          <div class="dots"><i style="--d:#ffb59a"></i><i style="--d:#a6e3df"></i><i style="--d:#c9bcff"></i><i style="--d:#ffb3cf"></i></div>
+          <strong>Pastell</strong><span>hell &amp; weich</span>
+        </button>
+      </div>
+    </div>
+    <div class="sec" id="remSec">
+      <div class="sec-h"><span class="bell">🔔</span>Morgen-Erinnerung</div>
+      <label class="mode-row">
+        <div class="mode-label"><strong>Jeden Morgen erinnern</strong><span>was heute dran oder drüber ist</span></div>
+        <input type="checkbox" class="switch" id="remOn">
+      </label>
+      <div class="rem-row">
+        <span class="lab">um</span>
+        <input class="field" id="remTime" type="time" value="08:00">
+        <button class="ghost-btn" id="remTest">Testen</button>
+      </div>
+      <div class="notif" id="remMock"></div>
+      <div class="hint" id="remHint"></div>
+    </div>
     <label class="mode-row">
       <div class="mode-label"><strong>Animationen</strong><span>Wellen, Farbwolken, Effekte</span></div>
       <input type="checkbox" class="switch" id="stAnim">
@@ -669,6 +836,8 @@ const HIST_MAX = 40;
 const EMOJIS = ['🍽️','🧺','👕','🧹','🧽','🧼','🚽','🛁','🚿','🪟','🛏️','🗑️','♻️','🪴','🌿','🐈',
                 '🐕','🐟','🍳','🧊','🛒','💊','📬','🚗','🧴','💡','🪣','🫧','👟','📦','🔥','✨'];
 const COLORS = ['#ff6b35','#ffb020','#ffd23f','#a0e85b','#3ec46d','#4ecdc4','#4d9fff','#6c4dff','#b388ff','#ff4d8d'];
+// Pastell-Gegenstücke (gleiche Reihenfolge) – gespeichert wird immer die Neon-Farbe
+const PASTEL = ['#ffb59a','#ffd09a','#ffe58f','#cdec9f','#a6e5bf','#a3e2dd','#a9c9ff','#c3b6ff','#e2c9ff','#ffb2cf'];
 const PRESETS = [[1,'täglich'],[2,'2 Tage'],[3,'3 Tage'],[7,'wöchentlich'],[14,'2 Wochen'],[30,'monatlich'],[90,'3 Monate']];
 const SUGGEST = [
   ['Spülmaschine','🍽️','#4d9fff',1], ['Wäsche','🧺','#b388ff',3], ['Staubsaugen','🧹','#ff6b35',7],
@@ -693,9 +862,16 @@ const S = {
   syncErr: null,
   rev: 0
 };
+const NATIVE = window.HaushaltNative || null;
 function saveLocal() {
   LS.set('hh_tasks', S.tasks); LS.set('hh_dirty', S.dirty); LS.set('hh_labels', S.labels.slice(-12));
   LS.set('hh_lastsync', S.lastSync);
+  pushNative();
+}
+/** Die Morgen-Erinnerung läuft ohne geöffnete App → sie bekommt Aufgaben und Zugang von hier. */
+function pushNative() {
+  if (!NATIVE || !NATIVE.setData) return;
+  try { NATIVE.setData(JSON.stringify({ tasks: S.tasks, token: S.token, repo: REPO, branch: BRANCH, file: FILE })); } catch (e) {}
 }
 
 /* ---------- Datum & Fälligkeit ---------- */
@@ -881,28 +1057,50 @@ function setSyncUI() {
   renderSynced();
 }
 function renderSynced() {
-  const el = document.querySelector('.stats .synced');
-  if (!el) return;
-  el.classList.toggle('err', !!S.syncErr);
-  el.textContent = !S.token ? 'nur auf diesem Handy'
-    : syncing ? 'gleiche ab …'
-    : S.syncErr ? '⚠ ' + S.syncErr
-    : S.dirty ? 'wird hochgeladen …'
-    : S.lastSync ? '↻ ' + (Date.now() - S.lastSync < 60e3 ? 'gerade eben' : dayStart(S.lastSync) === dayStart(Date.now()) ? fmtTime(S.lastSync) : fmtDate(S.lastSync) + ' ' + fmtTime(S.lastSync))
-    : 'noch nicht abgeglichen';
+  const t = $('syncT'), now = Date.now();
+  let txt, cls = '';
+  if (!S.token) { txt = 'lokal'; cls = 'dim'; }
+  else if (syncing) txt = 'sync …';
+  else if (S.syncErr) { txt = 'Fehler'; cls = 'err'; }
+  else if (S.dirty) txt = 'lädt …';
+  else if (!S.lastSync) { txt = '–'; cls = 'dim'; }
+  else {
+    const d = daysBetween(S.lastSync, now);
+    txt = d === 0 ? fmtTime(S.lastSync) : d === 1 ? 'gestern' : fmtDate(S.lastSync).slice(3);
+  }
+  t.textContent = txt;
+  t.className = 'sync-t ' + cls;
+  const e = document.querySelector('.stats .serr');
+  if (e) e.textContent = S.syncErr ? '⚠ ' + S.syncErr : '';
 }
 
 /* ---------- Kacheln ---------- */
-const WAVE = '<svg viewBox="0 0 400 12" preserveAspectRatio="none"><path d="M0 6Q25 0 50 6T100 6T150 6T200 6T250 6T300 6T350 6T400 6V12H0Z"/></svg>';
+const WAVE = '<svg viewBox="0 0 400 12" preserveAspectRatio="none"><path d="M0 6Q25 0 50 6T100 6T150 6T200 6T250 6T300 6T350 6T400 6V12H0Z"/>' +
+  '<path class="ln" d="M0 6Q25 0 50 6T100 6T150 6T200 6T250 6T300 6T350 6T400 6"/></svg>';
 function hexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
 }
-function paintColor(el, c) {
+const isPastel = () => document.documentElement.classList.contains('pastel');
+function mixHex(a, b, t) {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const ch = s => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
+  return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+/** Anzeigefarbe einer Aufgabe im aktuellen Farbmodus. */
+function showColor(c) {
+  if (!isPastel()) return c;
+  const i = COLORS.indexOf(c.toLowerCase());
+  return i >= 0 ? PASTEL[i] : mixHex(c, '#ffffff', .55);
+}
+function paintColor(el, neon) {
+  const c = showColor(neon), p = isPastel();
   el.style.setProperty('--c', c);
-  el.style.setProperty('--ca', hexA(c, .42));
-  el.style.setProperty('--cb', hexA(c, .16));
-  el.style.setProperty('--cg', hexA(c, .55));
+  el.style.setProperty('--cl', p ? mixHex(c, neon, .55) : c);          // Oberkante der Flüssigkeit
+  el.style.setProperty('--ca', hexA(c, p ? .95 : .7));
+  el.style.setProperty('--cb', hexA(c, p ? .6 : .38));
+  el.style.setProperty('--ci', hexA(c, p ? .4 : .18));
+  el.style.setProperty('--cg', hexA(p ? mixHex(c, neon, .5) : c, p ? .45 : .55));
 }
 function tileHTML() {
   return '<div class="liq"><div class="wave w2">' + WAVE + '</div><div class="wave">' + WAVE + '</div></div>' +
@@ -939,7 +1137,7 @@ function fillTile(el, t, now) {
 }
 
 const tileEls = new Map();
-let firstRender = true;
+let firstRender = true, order = [];
 function visibleSorted(now) {
   return S.tasks.filter(t => !t.del)
     .map(t => ({ t, f: info(t, now) }))
@@ -949,67 +1147,86 @@ function visibleSorted(now) {
 function render(animate) {
   const now = Date.now(), grid = $('grid');
   const list = visibleSorted(now);
-  // FLIP: alte Positionen merken
-  const before = new Map();
-  if (animate) for (const [id, el] of tileEls) before.set(id, el.getBoundingClientRect());
-
   const keep = new Set(list.map(t => t.id));
   for (const [id, el] of tileEls) if (!keep.has(id)) { el.remove(); tileEls.delete(id); }
-  list.forEach((t, i) => {
+  order = list.map((t, i) => {
     let el = tileEls.get(t.id);
     if (!el) {
       el = document.createElement('button');
       el.className = 'tile';
       el.dataset.id = t.id;
       el.innerHTML = tileHTML();
+      el._new = true;
       bindTile(el);
       tileEls.set(t.id, el);
-      if (firstRender || animate) { el.classList.add('enter'); el.style.setProperty('--i', i); el.addEventListener('animationend', e => { if (e.animationName === 'cardPop') el.classList.remove('enter'); }); }
+      grid.appendChild(el);
+      el.classList.add('enter'); el.style.setProperty('--i', firstRender ? i : 0);
+      el.addEventListener('animationend', e => { if (e.animationName === 'cardPop') el.classList.remove('enter'); });
     }
     fillTile(el, t, now);
-    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+    return el;
   });
-
+  layoutTiles(animate);
   renderExtra(list);
-
-  if (animate && !document.documentElement.classList.contains('no-anim')) {
-    for (const [id, el] of tileEls) {
-      const a = before.get(id); if (!a) continue;
-      const b = el.getBoundingClientRect();
-      const dx = a.left - b.left, dy = a.top - b.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      el.style.transition = 'none';
-      el.style.transform = `translate(${dx}px,${dy}px)`;
-      el.style.zIndex = 2;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        el.style.transition = 'transform .6s var(--spring)';
-        el.style.transform = '';
-        setTimeout(() => { el.style.transition = ''; el.style.zIndex = ''; }, 650);
-      }));
-    }
-  }
   firstRender = false;
   renderStats(now);
 }
-/** Leerer Zustand bzw. Vorschläge unter den Kacheln, solange es noch wenige Aufgaben sind. */
+/**
+ * Verteilt die Kacheln so auf die freie Fläche, dass alle auf einen Bildschirm passen und
+ * möglichst groß und annähernd quadratisch sind. Probiert jede Spaltenzahl durch und nimmt die,
+ * bei der das größte Quadrat hineinpasst. Die letzte Zeile wird mittig ausgerichtet.
+ */
+function layoutTiles(animate) {
+  const grid = $('grid'), W = grid.clientWidth, H = grid.clientHeight, n = order.length;
+  if (!n || W <= 0 || H <= 0) return;
+  const g = n > 12 ? 8 : n > 6 ? 10 : 12;
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c), cw = (W - (c - 1) * g) / c, ch = (H - (r - 1) * g) / r;
+    if (cw <= 0 || ch <= 0) continue;
+    const sq = Math.min(cw, ch);
+    if (!best || sq > best.sq + .5) best = { c, r, cw, ch, sq };
+  }
+  if (!best) return;
+  const { c, r } = best;
+  const w = Math.min(best.cw, best.ch * 1.25), h = Math.min(best.ch, w * 1.2);
+  // Schrift skaliert mit der Kachel; bei kleinen Kacheln fallen Nebensachen weg
+  let size = '', fs = Math.min(w / 11, h / 11.8);
+  if (fs < 11.5) { size = 'sm'; fs = Math.min(w / 11, h / 10.6); }
+  if (fs < 9.5) { size = 'xs'; fs = Math.min(w / 10, h / 8.8); }
+  fs = Math.max(8, Math.min(18, fs));
+  if (!animate) grid.classList.add('instant');
+  order.forEach((el, i) => {
+    const row = Math.floor(i / c), col = i % c;
+    const inRow = row === r - 1 ? n - (r - 1) * c : c;
+    const x0 = (W - (inRow * w + (inRow - 1) * g)) / 2;
+    if (el._new) el.style.transition = 'none';
+    el.style.left = (x0 + col * (w + g)).toFixed(1) + 'px';
+    el.style.top = (row * (h + g)).toFixed(1) + 'px';
+    el.style.width = w.toFixed(1) + 'px';
+    el.style.height = h.toFixed(1) + 'px';
+    el.style.fontSize = fs.toFixed(2) + 'px';
+    el.classList.toggle('sm', size === 'sm' || size === 'xs');
+    el.classList.toggle('xs', size === 'xs');
+    if (el._new) { void el.offsetWidth; el.style.transition = ''; el._new = false; }
+  });
+  if (!animate) { void grid.offsetWidth; grid.classList.remove('instant'); }
+}
+new ResizeObserver(() => layoutTiles(false)).observe($('grid'));
+/** Leerer Zustand mit Vorschlägen zum Antippen. */
 let extraKey = null;
 function renderExtra(list) {
-  const have = new Set(list.map(t => t.name.toLowerCase()));
-  const left = SUGGEST.filter(x => !have.has(x[0].toLowerCase()));
-  const mode = !list.length ? 'empty' : (list.length < 6 && left.length ? 'more' : 'none');
-  const key = mode + '|' + left.map(x => x[0]).join(',');
+  const key = list.length ? 'none' : 'empty|' + S.tasks.length;
   if (key === extraKey) return;
   extraKey = key;
   const box = $('extra');
   box.innerHTML = '';
-  if (mode === 'none') return;
+  if (list.length) return;
   const d = document.createElement('div');
-  d.className = 'empty' + (mode === 'more' ? ' more' : '');
-  d.innerHTML = mode === 'empty'
-    ? '<div class="big">🏡</div><h2>Noch keine Aufgaben</h2><p>Leg unten eine Aufgabe an – oder tipp auf ein paar Vorschläge:</p><div class="sugg"></div>'
-    : '<p>Schnell dazu:</p><div class="sugg"></div>';
+  d.className = 'empty';
+  d.innerHTML = '<div class="big">🏡</div><h2>Noch keine Aufgaben</h2><p>Leg unten eine Aufgabe an – oder tipp auf ein paar Vorschläge:</p><div class="sugg"></div>';
   const sg = d.querySelector('.sugg');
-  for (const [name, icon, color, days] of left) {
+  for (const [name, icon, color, days] of SUGGEST) {
     const b = document.createElement('button');
     b.textContent = icon + ' ' + name;
     b.onclick = () => { b.classList.add('used'); haptic(); addTask({ name, icon, color, days, last: Date.now() }); };
@@ -1029,7 +1246,7 @@ function renderStats(now) {
   el.innerHTML = (over ? `<span class="chip over"><i></i><b>${over}</b> drüber</span>` : '') +
     (heute ? `<span class="chip heute"><i></i><b>${heute}</b> heute</span>` : '') +
     (ok ? `<span class="chip ok"><i></i><b>${ok}</b> im Plan</span>` : '') +
-    '<span class="synced"></span>';
+    '<span class="serr"></span>';
   renderSynced();
   const d = new Date(now);
   $('todayLbl').textContent = WDL[d.getDay()] + ' · ' + d.getDate() + '. ' + MON[d.getMonth()];
@@ -1096,7 +1313,8 @@ function fx(el, e) {
   const ring = document.createElement('div'); ring.className = 'ring'; el.appendChild(ring);
   setTimeout(() => ring.remove(), 850);
   const c = getComputedStyle(el).getPropertyValue('--c').trim() || '#ff6b35';
-  const cols = [c, '#fff', c, '#ffd23f'];
+  const cl = getComputedStyle(el).getPropertyValue('--cl').trim() || c;
+  const cols = isPastel() ? [c, cl, '#ffe58f', cl] : [c, '#fff', c, '#ffd23f'];
   for (let i = 0; i < 16; i++) {
     const s = document.createElement('div'); s.className = 'spark';
     const a = (i / 16) * Math.PI * 2 + Math.random() * .4, r = 55 + Math.random() * 60;
@@ -1134,6 +1352,7 @@ function openTask(id) {
   $('tsDelete').style.display = t ? '' : 'none';
   $('tsDelete').classList.remove('armed'); $('tsDelete').textContent = 'Aufgabe löschen';
   buildPickers();
+  buildSuggest(!t);
   updateDraft();
   openSheet('taskSheet');
   if (!t) setTimeout(() => $('tsName').focus(), 380);
@@ -1147,7 +1366,7 @@ function buildPickers() {
   }
   const co = $('tsColors'); co.innerHTML = '';
   for (const c of COLORS) {
-    const b = document.createElement('button'); b.className = 'sw'; b.style.setProperty('--sw', c); b.dataset.c = c;
+    const b = document.createElement('button'); b.className = 'sw'; b.style.setProperty('--sw', showColor(c)); b.dataset.c = c;
     b.onclick = () => { ed.color = c; haptic(); updateDraft(); };
     co.appendChild(b);
   }
@@ -1158,12 +1377,28 @@ function buildPickers() {
     pr.appendChild(b);
   }
 }
+function buildSuggest(show) {
+  const have = new Set(S.tasks.filter(t => !t.del).map(t => t.name.toLowerCase()));
+  const left = show ? SUGGEST.filter(x => !have.has(x[0].toLowerCase())) : [];
+  $('tsSuggSec').style.display = left.length ? '' : 'none';
+  const box = $('tsSugg'); box.innerHTML = '';
+  for (const [name, icon, color, days] of left) {
+    const b = document.createElement('button'); b.className = 'pre'; b.textContent = icon + ' ' + name;
+    b.onclick = () => {
+      Object.assign(ed, { name, icon, color, days });
+      $('tsName').value = name; $('tsDays').value = days; bump(); haptic(); updateDraft();
+      for (const x of box.children) x.classList.toggle('on', x === b);
+    };
+    box.appendChild(b);
+  }
+}
 function bump() { const n = $('tsDays'); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); }
 function updateDraft() {
   const sheet = document.querySelector('#taskSheet .sheet');
-  sheet.style.setProperty('--fc', ed.color);
-  sheet.style.setProperty('--fca', hexA(ed.color, .28));
-  sheet.style.setProperty('--fcb', hexA(ed.color, .16));
+  const fc = isPastel() ? mixHex(showColor(ed.color), ed.color, .45) : ed.color;
+  sheet.style.setProperty('--fc', fc);
+  sheet.style.setProperty('--fca', hexA(fc, .28));
+  sheet.style.setProperty('--fcb', hexA(showColor(ed.color), isPastel() ? .35 : .16));
   for (const b of $('tsEmojis').children) b.classList.toggle('on', b.textContent === ed.icon);
   for (const b of $('tsColors').children) b.classList.toggle('on', b.dataset.c === ed.color);
   for (const b of $('tsPresets').children) b.classList.toggle('on', +b.dataset.d === ed.days);
@@ -1237,6 +1472,8 @@ function openSettings() {
   $('stAnim').checked = !document.documentElement.classList.contains('no-anim');
   $('stStatus').textContent = S.syncErr ? '⚠ ' + S.syncErr : S.lastSync ? 'Zuletzt abgeglichen: ' + fmtDate(S.lastSync) + ' ' + fmtTime(S.lastSync) : '';
   $('stVer').textContent = 'Haushalt v' + VERSION + ' · Daten: ' + REPO + ' (Branch ' + BRANCH + ')';
+  markTheme();
+  renderReminder();
   openSheet('setSheet');
 }
 $('stSave').onclick = () => {
@@ -1247,7 +1484,7 @@ $('stSave').onclick = () => {
   const off = !$('stAnim').checked;
   document.documentElement.classList.toggle('no-anim', off); LS.set('hh_anim_off', off ? '1' : '0');
   closeSheet();
-  if (newTok) { S.syncErr = null; S._errShown = false; }
+  if (newTok) { S.syncErr = null; S._errShown = false; pushNative(); }
   setSyncUI();
   if (S.token) sync(true);
 };
@@ -1255,6 +1492,88 @@ $('stCancel').onclick = closeSheet;
 $('stHistory').onclick = () => { location.href = `https://github.com/${REPO}/commits/${BRANCH}`; };
 $('setBtn').onclick = () => { haptic(); openSettings(); };
 $('syncBtn').onclick = () => { haptic(); sync(true); };
+
+/* ---------- Farbmodus (Neon / Pastell) ---------- */
+function setTheme(mode, animate) {
+  const root = document.documentElement;
+  if (animate && !root.classList.contains('no-anim')) {
+    root.classList.add('theming');
+    clearTimeout(setTheme._t); setTheme._t = setTimeout(() => root.classList.remove('theming'), 700);
+  }
+  root.classList.toggle('pastel', mode === 'pastel');
+  LS.set('hh_theme', mode);
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'pastel' ? '#f7f1f8' : '#0f0e17');
+  try { NATIVE && NATIVE.setTheme && NATIVE.setTheme(mode); } catch (e) {}
+  for (const [id, el] of tileEls) { const t = S.tasks.find(x => x.id === id); if (t) paintColor(el, t.color); }
+  markTheme();
+  if (openId === 'setSheet') renderReminder();
+}
+function markTheme() {
+  const m = isPastel() ? 'pastel' : 'neon';
+  document.querySelectorAll('.theme-opt').forEach(b => b.classList.toggle('on', b.dataset.theme === m));
+}
+document.querySelectorAll('.theme-opt').forEach(b => b.onclick = () => { haptic(); setTheme(b.dataset.theme, true); });
+
+/* ---------- Morgen-Erinnerung (Benachrichtigung) ---------- */
+function remState() {
+  try { return NATIVE && NATIVE.reminderState ? JSON.parse(NATIVE.reminderState()) : null; } catch (e) { return null; }
+}
+function renderReminder() {
+  const st = remState(), sec = $('remSec');
+  if (!st) {   // Browser: keine Benachrichtigungen
+    $('remOn').checked = false; $('remOn').disabled = true;
+    sec.classList.add('rem-off');
+    $('remHint').textContent = 'Nur in der Android-App verfügbar.';
+    renderMock('08:00');
+    return;
+  }
+  const time = pad2(st.h) + ':' + pad2(st.m);
+  $('remOn').disabled = false;
+  $('remOn').checked = !!st.on;
+  $('remTime').value = time;
+  sec.classList.toggle('rem-off', !st.on);
+  const hint = $('remHint');
+  if (st.on && st.perm === 'denied') {
+    hint.innerHTML = '⚠ Benachrichtigungen sind für Haushalt aus. <a href="#" id="remPerm">In den Android-Einstellungen erlauben</a>';
+    $('remPerm').onclick = e => { e.preventDefault(); NATIVE.openNotifSettings(); };
+  } else if (st.on) {
+    hint.textContent = 'Kommt jeden Morgen um ' + time + ' – mit dem neuesten Stand von GitHub. Ist nichts fällig, bleibt es still.';
+  } else hint.textContent = '';
+  renderMock(time);
+}
+/** Vorschau: so sieht die Benachrichtigung heute aus. */
+function renderMock(time) {
+  const now = Date.now();
+  const due = S.tasks.filter(t => !t.del).map(t => ({ t, f: info(t, now) }))
+    .filter(x => x.f.left === null || x.f.left <= 0)
+    .sort((a, b) => a.f.due - b.f.due);
+  const title = !due.length ? 'Heute ist nichts fällig 🎉'
+    : due.length === 1 ? due[0].t.icon + ' ' + due[0].t.name + ' ist dran' : due.length + ' Aufgaben für heute';
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const lines = due.slice(0, 5).map((x, i) => {
+    const w = !x.f.last ? 'noch nie' : x.f.left === 0 ? 'heute' : (-x.f.left) + (x.f.left === -1 ? ' Tag drüber' : ' Tage drüber');
+    return `<div style="--i:${i}"><span>${esc(x.t.icon)}</span><span>${esc(x.t.name)}</span><span class="w${x.f.left === 0 ? '' : ' over'}">${w}</span></div>`;
+  }).join('') + (due.length > 5 ? `<div style="--i:5"><span class="w">… und ${due.length - 5} weitere</span></div>` : '');
+  $('remMock').innerHTML = '<div class="n-head"><span class="n-app"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+    `<b>Haushalt</b><span>· ${time}</span></div><div class="n-title">${esc(title)}</div>` +
+    (lines ? `<div class="n-lines">${lines}</div>` : '<div class="n-lines"><div style="--i:0"><span class="w" style="margin:0;padding:0">Alles im Plan – schönen Tag!</span></div></div>');
+}
+function saveReminder() {
+  if (!NATIVE || !NATIVE.setReminder) return;
+  const [h, m] = ($('remTime').value || '08:00').split(':').map(Number);
+  NATIVE.setReminder($('remOn').checked, h || 0, m || 0);
+  setTimeout(renderReminder, 150);
+}
+$('remOn').addEventListener('change', () => { haptic(); saveReminder(); });
+$('remTime').addEventListener('change', saveReminder);
+$('remTest').onclick = () => {
+  haptic();
+  if (!NATIVE || !NATIVE.testReminder) { toast('Nur in der Android-App verfügbar', '', null, true); return; }
+  NATIVE.testReminder();
+  toast('🔔 Test-Benachrichtigung verschickt');
+};
+// Antwort auf die Berechtigungs-Abfrage (Android 13+)
+window.hhPerm = () => { if (openId === 'setSheet') renderReminder(); };
 
 /* ---------- Sheets ---------- */
 let openId = null;
@@ -1333,6 +1652,9 @@ $('suGo').onclick = () => {
   if (!n) { const f = $('suName'); f.classList.remove('need'); void f.offsetWidth; f.classList.add('need'); f.focus(); return; }
   S.name = n; LS.set('hh_name', n);
   S.token = $('suToken').value.trim(); LS.set('hh_token', S.token);
+  pushNative();
+  const st = remState();
+  if (st && !st.set) NATIVE.setReminder(true, 8, 0);     // fragt unter Android 13+ nach der Erlaubnis
   haptic(); leaveSetup();
 };
 $('suSkip').onclick = () => { S.name = $('suName').value.trim() || 'Ich'; LS.set('hh_name', S.name); leaveSetup(); };
@@ -1341,6 +1663,8 @@ $('suSkip').onclick = () => { S.name = $('suName').value.trim() || 'Ich'; LS.set
 let started = false;
 function startApp() {
   started = true;
+  try { NATIVE && NATIVE.setTheme && NATIVE.setTheme(isPastel() ? 'pastel' : 'neon'); } catch (e) {}
+  pushNative();
   buildLogo($('logo'));
   $('todayLbl').classList.add('enter');
   S.tasks = merge(S.tasks, []);

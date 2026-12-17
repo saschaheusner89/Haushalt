@@ -4,6 +4,11 @@
 
     <!-- Abgleich der Aufgaben über die GitHub-API -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Morgen-Erinnerung: Benachrichtigung, Wecker zur festen Uhrzeit, nach Neustart neu planen -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
         android:label="Haushalt"
@@ -25,5 +30,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Morgen-Erinnerung (plant sich nach Neustart, Update oder Zeitumstellung neu) -->
+        <receiver android:name=".Reminder" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

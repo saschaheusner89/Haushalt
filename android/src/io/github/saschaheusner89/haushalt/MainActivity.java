@@ -1,16 +1,23 @@
 package io.github.saschaheusner89.haushalt;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
@@ -26,6 +33,8 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.json.JSONObject;
+
 /**
  * Haushalt – schlanke WebView-Hülle um assets/index.html.
  *
@@ -36,6 +45,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int BG = 0xFF0F0E17;
+    private static final int BG_PASTEL = 0xFFF7F1F8;
 
     private WebView web;
     private FrameLayout root;
@@ -43,13 +53,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setBackgroundDrawable(new ColorDrawable(BG));
-
         root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
-
         web = new WebView(this);
-        web.setBackgroundColor(BG);
+        applyTheme(Reminder.prefs(this).getBoolean("pastel", false));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -83,6 +89,48 @@ public class MainActivity extends Activity {
         }
 
         web.loadUrl("https://" + HOST + "/index.html");
+        Reminder.schedule(this);   // falls die Erinnerung an ist: für den nächsten Morgen planen
+    }
+
+    /** Neon (dunkel) oder Pastell (hell): Fensterfarbe und Farbe der Symbole in Status-/Navigationsleiste. */
+    private void applyTheme(boolean pastel) {
+        int bg = pastel ? BG_PASTEL : BG;
+        Window w = getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(bg));
+        root.setBackgroundColor(bg);
+        web.setBackgroundColor(bg);
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.lightBars(w, pastel);
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            d.setSystemUiVisibility(pastel ? (f | light) : (f & ~light));
+        }
+    }
+
+    private String notifPermission() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean granted = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        if (granted && nm.areNotificationsEnabled()) return "granted";
+        if (Build.VERSION.SDK_INT >= 33 && !granted && !Reminder.prefs(this).getBoolean("asked", false)) return "ask";
+        if (Build.VERSION.SDK_INT >= 33 && !granted && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) return "ask";
+        return "denied";
+    }
+
+    private void askNotifPermission() {
+        if (Build.VERSION.SDK_INT < 33 || "granted".equals(notifPermission())) return;
+        Reminder.prefs(this).edit().putBoolean("asked", true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (web != null) web.evaluateJavascript("window.hhPerm&&hhPerm()", null);
     }
 
     /** Zurück-Taste: erst offene Fenster in der App schließen, sonst App in den Hintergrund. */
@@ -123,8 +171,86 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Brücke für die Seite: kurzes haptisches Feedback. */
+    /** Brücke für die Seite: Haptik, Morgen-Erinnerung, Farbmodus. */
     private class NativeBridge {
+        /** Aufgaben + Zugangsdaten für die Erinnerung (die läuft auch ohne geöffnete App). */
+        @JavascriptInterface
+        public void setData(String json) {
+            Reminder.prefs(MainActivity.this).edit().putString("data", json).apply();
+        }
+
+        @JavascriptInterface
+        public String reminderState() {
+            SharedPreferences p = Reminder.prefs(MainActivity.this);
+            try {
+                return new JSONObject().put("on", p.getBoolean("on", false)).put("h", p.getInt("h", 8))
+                        .put("m", p.getInt("m", 0)).put("set", p.contains("on")).put("perm", notifPermission()).toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void setReminder(final boolean on, int h, int m) {
+            Reminder.prefs(MainActivity.this).edit().putBoolean("on", on).putInt("h", h).putInt("m", m).apply();
+            Reminder.schedule(MainActivity.this);
+            if (on) runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    askNotifPermission();
+                }
+            });
+        }
+
+        /** Benachrichtigung sofort zeigen (mit dem aktuellen Stand), zum Ausprobieren. */
+        @JavascriptInterface
+        public void testReminder() {
+            final Context c = getApplicationContext();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    askNotifPermission();
+                }
+            });
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    Reminder.show(c, Reminder.fetch(c), true);
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void openNotifSettings() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    }
+                    try {
+                        startActivity(i);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setTheme(final String mode) {
+            final boolean pastel = "pastel".equals(mode);
+            Reminder.prefs(MainActivity.this).edit().putBoolean("pastel", pastel).apply();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (web != null) applyTheme(pastel);
+                }
+            });
+        }
+
         /** "long" = lange gedrückt, sonst kurzer Tick (System-Haptik, keine Berechtigung nötig). */
         @JavascriptInterface
         public void haptic(final String kind) {
@@ -201,6 +327,13 @@ public class MainActivity extends Activity {
     private static final class Api30 {
         static void edgeToEdge(Window w) {
             w.setDecorFitsSystemWindows(false);
+        }
+
+        static void lightBars(Window w, boolean light) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c == null) return;
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(light ? mask : 0, mask);
         }
 
         static WindowInsets padAndConsume(View v, WindowInsets insets) {

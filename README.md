@@ -18,7 +18,28 @@ https://github.com/saschaheusner89/Haushalt/releases/latest/download/haushalt.ap
 - In der Kachel steht groß, wann die Aufgabe dran ist (*in 3 Tagen*, *Morgen*, *Heute*) oder wie viele Tage sie drüber ist.
 - Klein darunter stehen das letzte Erledigungsdatum und wer es war.
 - Sortiert wird nach Dringlichkeit: Was als Nächstes dran ist, steht oben.
-- Der Punkt am Sync-Knopf zeigt den Stand: grün = abgeglichen, orange = wird hochgeladen, rot = Fehler (Text steht oben rechts).
+- Alle Kacheln passen immer auf einen Bildschirm. Spaltenzahl und Größe richten sich nach der Anzahl der Aufgaben, die Kacheln bleiben annähernd quadratisch.
+- Der Sync-Knopf zeigt, wann zuletzt abgeglichen wurde. Der Punkt daran: grün = abgeglichen, orange = wird hochgeladen, rot = Fehler (Text steht oben rechts).
+- Beim Öffnen der App wird automatisch abgeglichen.
+
+### Morgen-Erinnerung
+
+Unter ⚙ Einstellungen → *Morgen-Erinnerung* (beim ersten Start ist sie auf 08:00 eingeschaltet):
+
+- Jeden Morgen zur eingestellten Uhrzeit kommt eine Benachrichtigung mit allem, was heute dran oder überfällig ist.
+- Vorher holt die App den neuesten Stand von GitHub. Das klappt auch, wenn die App gar nicht offen war.
+- Ist nichts fällig, bleibt es still.
+- *Testen* schickt die Benachrichtigung sofort.
+- Unter Android 13+ fragt die App einmal nach der Erlaubnis für Benachrichtigungen.
+
+### Farbmodus
+
+Unter ⚙ Einstellungen → *Farbmodus* gibt es zwei Modi:
+
+- **Neon**: dunkel und leuchtend
+- **Pastell**: hell und weich
+
+Die Aufgabenfarben werden automatisch in ihr Pastell-Gegenstück übersetzt. Jedes Handy kann seinen eigenen Modus haben.
 
 ## Wie der Abgleich funktioniert
 
