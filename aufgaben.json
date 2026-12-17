@@ -3,7 +3,7 @@
  "v": 1,
  "tasks": [
   {"id":"mxrh38sr9yott","name":"Bad EG putzen","icon":"🛁","color":"#4d9fff","days":7,"edited":1797506798238,"del":false,"hist":[{"t":1797506778137,"by":"Sascha","u":1},{"t":1797506718795,"by":"Sascha","u":1},{"t":1796986800000,"by":"Sascha","u":0}]},
-  {"id":"mxrh3nacaqypg","name":"Bad 1.OG putzen","icon":"🚽","color":"#4d9fff","days":7,"edited":1797506737572,"del":false,"hist":[{"t":1797506737572,"by":"Sascha","u":0}]},
+  {"id":"mxrh3nacaqypg","name":"Bad 1.OG putzen","icon":"🚽","color":"#4d9fff","days":7,"edited":1797506806656,"del":false,"hist":[{"t":1797506737572,"by":"Sascha","u":1},{"t":1796986800000,"by":"Sascha","u":0}]},
   {"id":"mxrh427wl7q35","name":"Kühlschrank","icon":"🧊","color":"#b388ff","days":90,"edited":1797506774764,"del":false,"hist":[{"t":1797506756924,"by":"Sascha","u":1},{"t":1794394800000,"by":"Sascha","u":0}]}
  ]
 }
