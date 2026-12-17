@@ -1,0 +1,81 @@
+# Baut bei jeder Änderung an index.html (bzw. android/) auf main automatisch die Haushalt-APK –
+# immer mit DEMSELBEN Schlüssel (wie Flip 7), damit sie sich als Update installieren lässt.
+# Download danach:
+#   https://github.com/saschaheusner89/Haushalt/releases/latest/download/haushalt.apk
+#
+# Einmalig nötig (GitHub → Settings → Secrets and variables → Actions):
+#   KEYSTORE_B64  = derselbe Inhalt wie FLIP7_KEYSTORE_B64 bei Flip 7
+#   KS_PASS       = derselbe Inhalt wie FLIP7_KS_PASS bei Flip 7
+#
+# Der Branch „daten“ (Aufgaben der App) löst keinen Build aus.
+name: APK bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'android/**', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Werkzeuge aus dem Cache
+        uses: actions/cache@v4
+        with:
+          path: android/.tools
+          key: haushalt-tools-${{ hashFiles('android/build.sh') }}
+
+      - name: Signaturschlüssel aus den Secrets holen
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret KEYSTORE_B64 fehlt (gleicher Inhalt wie FLIP7_KEYSTORE_B64 bei Flip 7, siehe README.md)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > android/release.p12
+
+      - name: APK bauen und prüfen (Paket, Lade-Adresse, Schlüssel)
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          REQUIRE_KEYSTORE: '1'
+        run: |
+          export VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          ./android/build.sh
+          rm -f android/release.p12
+
+      - name: Als Release veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls android/build/haushalt-v*.apk | head -1)
+          VERSION=$(basename "$APK" .apk | sed 's/^haushalt-//')
+          cp "$APK" haushalt.apk
+          gh release create "apk-$((1000 + GITHUB_RUN_NUMBER))" haushalt.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "Haushalt $VERSION (Build $GITHUB_RUN_NUMBER)" \
+            --notes "haushalt.apk auf dem Handy herunterladen und öffnen. Installiert sich als Update über die bisherige App – Token und Name bleiben erhalten."
+
+      - name: APK zum Testen anhängen (andere Branches)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: haushalt-apk-test
+          path: android/build/haushalt-v*.apk
+          retention-days: 7
